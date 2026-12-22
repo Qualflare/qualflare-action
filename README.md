@@ -1,4 +1,4 @@
-# Qualflare — Upload Test Results (GitHub Action)
+# Upload Test Results to Qualflare (GitHub Action)
 
 Upload your CI test results to [Qualflare](https://qualflare.com) in one step — AI failure analysis, history-based flaky-test detection, failure clustering, and release-risk scoring across **27 frameworks** (Playwright, Cypress, Jest, pytest, JUnit, and more), auto-detected.
 

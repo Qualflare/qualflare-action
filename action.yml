@@ -1,4 +1,4 @@
-name: 'Qualflare — Upload Test Results'
+name: 'Upload Test Results to Qualflare'
 description: 'Upload CI test results to Qualflare: AI failure analysis, flaky-test detection & release-risk scoring, 27 frameworks.'
 author: 'Qualflare'
 branding:
