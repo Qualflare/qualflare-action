@@ -66,7 +66,9 @@ runs:
         curl -fsSL "${BASE_URL}/checksums.txt" -o "$TMP/checksums.txt"
         bash "$GITHUB_ACTION_PATH/verify-checksum.sh" "$TMP/$ASSET" "$TMP/checksums.txt"
         cd "$TMP"
-        if [ "$EXT" = "zip" ]; then unzip -q "$ASSET"; else tar -xzf "$ASSET"; fi
+        # Windows runners have no unzip, and Git Bash's own tar cannot read a zip. The tar that
+        # comes with Windows can.
+        if [ "$EXT" = "zip" ]; then "$(cygpath "$SYSTEMROOT")/System32/tar.exe" -xf "$ASSET"; else tar -xzf "$ASSET"; fi
 
         QF_BIN="$(find "$TMP" -type f \( -name qf -o -name qf.exe \) | head -1)"
         if [ -z "$QF_BIN" ]; then echo "::error::qf binary not found in $ASSET"; exit 1; fi
