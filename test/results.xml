@@ -1,0 +1,3 @@
+<testsuite name="action" tests="1">
+  <testcase classname="action" name="uploads"/>
+</testsuite>

@@ -16,7 +16,7 @@ inputs:
     description: 'Path or glob to your test result files (e.g. "test-results/*.xml"). Framework is auto-detected.'
     required: true
   version:
-    description: 'qualflare-cli version to install (e.g. "0.7.1"; 0.7.1 or later recommended, since older versions authenticate with a header the API is removing). Defaults to the latest release.'
+    description: 'qualflare-cli version to install, 0.9.0 or later (e.g. "0.9.4"). Defaults to the latest release.'
     required: false
     default: 'latest'
 
@@ -37,10 +37,11 @@ runs:
           VER="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" | sed 's#.*/tag/##')"
         fi
         VER="${VER#v}"  # strip a leading "v"
-        # qf before 0.7.1 sends the token in a QF_TOKEN header, which the API is removing;
-        # 0.7.1 and later send Authorization: Bearer. The secret and env var stay QF_TOKEN.
-        if [ "$(printf '%s\n' "$VER" 0.7.1 | sort -V | head -n1)" != "0.7.1" ]; then
-          echo "::warning::qf ${VER} authenticates with a header the Qualflare API is removing. Set version to 0.7.1 or later, or drop the version input to use the latest release."
+        # qf 0.9.0 and later use QF_TOKEN directly. Older versions need a login step
+        # that saves the token on the runner, so the action does not run them.
+        if [ "$(printf '%s\n' "$VER" 0.9.0 | sort -V | head -n1)" != "0.9.0" ]; then
+          echo "::error::This version of the action needs qf 0.9.0 or later, but version ${VER} was requested. Set the version input to 0.9.0 or later, or remove it to use the latest release."
+          exit 1
         fi
 
         case "$(uname -s)" in
@@ -57,11 +58,13 @@ runs:
 
         if [ "$OS" = "windows" ]; then EXT=zip; else EXT=tar.gz; fi
         ASSET="qf_${VER}_${OS}_${ARCH}.${EXT}"
-        URL="https://github.com/$REPO/releases/download/v${VER}/${ASSET}"
-        echo "Installing qf ${VER} (${OS}/${ARCH}) from ${URL}"
+        BASE_URL="https://github.com/$REPO/releases/download/v${VER}"
+        echo "Installing qf ${VER} (${OS}/${ARCH}) from ${BASE_URL}/${ASSET}"
 
         TMP="$(mktemp -d)"
-        curl -fsSL "$URL" -o "$TMP/$ASSET"
+        curl -fsSL "${BASE_URL}/${ASSET}" -o "$TMP/$ASSET"
+        curl -fsSL "${BASE_URL}/checksums.txt" -o "$TMP/checksums.txt"
+        bash "$GITHUB_ACTION_PATH/verify-checksum.sh" "$TMP/$ASSET" "$TMP/checksums.txt"
         cd "$TMP"
         if [ "$EXT" = "zip" ]; then unzip -q "$ASSET"; else tar -xzf "$ASSET"; fi
 
@@ -82,10 +85,12 @@ runs:
         QF_RESULTS: ${{ inputs.results }}
       run: |
         set -euo pipefail
-        # qf reads the token from QF_TOKEN, so it never appears in the process list.
-        # --force replaces the identifier a reused self-hosted runner kept from an
-        # earlier job; stdin is closed so an empty token fails instead of waiting.
-        qf login "$QF_PROJECT" --force < /dev/null
+        if [ -z "$QF_TOKEN" ]; then
+          echo "::error::The token input is empty. Check that the secret exists and is available to this workflow run."
+          exit 1
+        fi
+        # qf reads the token from QF_TOKEN, so it is never saved on the runner and
+        # never appears in the process list. No login step is needed.
         # Unquoted so the shell expands globs like test-results/*.xml
         # shellcheck disable=SC2086
         qf "$QF_PROJECT" collect $QF_RESULTS

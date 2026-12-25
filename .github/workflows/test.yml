@@ -1,0 +1,83 @@
+# Runs the action on the three runner systems against a published qf release.
+# The API is replaced by test/stub-api.py, so no token or secret is used.
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      QF_API_URL: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checksum script
+        shell: bash
+        run: bash test/verify-checksum.test.sh
+
+      - name: Start the stand-in API
+        shell: bash
+        run: |
+          PYTHON="$(command -v python3 || command -v python)"
+          nohup "$PYTHON" test/stub-api.py 8765 requests.log > stub.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:8765 && exit 0
+            sleep 1
+          done
+          cat stub.log
+          exit 1
+
+      - name: Latest release
+        uses: ./
+        with:
+          token: qfp_not_a_real_token
+          project: myapp
+          results: test/results.xml
+
+      - name: Oldest accepted release
+        uses: ./
+        with:
+          token: qfp_not_a_real_token
+          project: myapp
+          results: test/results.xml
+          version: "0.9.0"
+
+      - name: Both uploads arrived and no token was saved
+        shell: bash
+        run: |
+          cat requests.log
+          test "$(grep -c '/api/v1/collect Bearer qfp_not_a_real_token' requests.log)" = "2"
+          # Where qf keeps saved sign-ins on Linux, macOS and Windows.
+          for dir in "${XDG_CONFIG_HOME:-$HOME/.config}" "$HOME/Library/Application Support" "${APPDATA:-$HOME/.config}"; do
+            if [ -e "$dir/qualflare/config.toml" ]; then
+              echo "::error::qf saved a sign-in in $dir/qualflare/config.toml"
+              exit 1
+            fi
+          done
+
+      - name: Older release is refused
+        id: old
+        continue-on-error: true
+        uses: ./
+        with:
+          token: qfp_not_a_real_token
+          project: myapp
+          results: test/results.xml
+          version: "0.8.0"
+
+      - name: Check the refusal
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.old.outcome }}
+        run: test "$OUTCOME" = "failure"
