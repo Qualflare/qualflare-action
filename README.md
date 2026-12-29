@@ -47,7 +47,7 @@ jobs:
     steps:
       # ... check out the code and run the tests ...
       - name: Upload results to Qualflare
-        if: always()
+        if: ${{ !cancelled() }} # also when a test failed
         uses: Qualflare/qualflare-action@v1
         with:
           token: ${{ secrets.QUALFLARE_TOKEN }}
@@ -73,7 +73,6 @@ jobs:
 | `summary` | | `true` | Show the report on the summary page of the workflow run. `false` turns it off. On a public repository, everybody can read that page. |
 | `comment` | | `false` | `true` also writes the report as a comment on the pull request. |
 | `comment-name` | | — | Keeps a separate comment under this name, for example for each job of a matrix. |
-| `github-token` | | the run's token | The token that writes the comment. |
 
 ## Outputs
 

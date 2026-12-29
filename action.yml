@@ -31,10 +31,6 @@ inputs:
     description: 'Keeps a separate comment under this name. Set it in a matrix, for example to the matrix value, so that its jobs do not share one comment.'
     required: false
     default: ''
-  github-token:
-    description: 'The token that writes the comment. The default is the token of the workflow run.'
-    required: false
-    default: ${{ github.token }}
 
 outputs:
   launch:
@@ -137,5 +133,5 @@ runs:
         SUMMARY: ${{ inputs.summary }}
         COMMENT: ${{ inputs.comment }}
         COMMENT_NAME: ${{ inputs.comment-name }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: bash "$GITHUB_ACTION_PATH/report.sh"
