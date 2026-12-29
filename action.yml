@@ -19,6 +19,30 @@ inputs:
     description: 'qualflare-cli version to install, 0.9.0 or later (e.g. "0.9.4"). Defaults to the latest release.'
     required: false
     default: 'latest'
+  summary:
+    description: 'Show a short report on the summary page of the workflow run. Set to "false" to turn it off. Needs qf 0.12.0 or later.'
+    required: false
+    default: 'true'
+  comment:
+    description: 'Set to "true" to also write the report as a comment on the pull request. Later runs of the same job update that comment. The job needs the "pull-requests: write" permission. Needs qf 0.12.0 or later.'
+    required: false
+    default: 'false'
+  comment-name:
+    description: 'Keeps a separate comment under this name. Set it in a matrix, for example to the matrix value, so that its jobs do not share one comment.'
+    required: false
+    default: ''
+  github-token:
+    description: 'The token that writes the comment. The default is the token of the workflow run.'
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  launch:
+    description: 'The number of the launch in Qualflare, for example 12.'
+    value: ${{ steps.upload.outputs.launch }}
+  url:
+    description: 'The link that opens the launch in Qualflare. Empty when there is none.'
+    value: ${{ steps.upload.outputs.url }}
 
 runs:
   using: 'composite'
@@ -80,6 +104,7 @@ runs:
         "$BIN_DIR/$(basename "$QF_BIN")" version || true
 
     - name: Upload results to Qualflare
+      id: upload
       shell: bash
       env:
         QF_PROJECT: ${{ inputs.project }}
@@ -95,4 +120,22 @@ runs:
         # never appears in the process list. No login step is needed.
         # Unquoted so the shell expands globs like test-results/*.xml
         # shellcheck disable=SC2086
-        qf "$QF_PROJECT" collect $QF_RESULTS
+        RESULT="$(qf "$QF_PROJECT" collect $QF_RESULTS --output json)"
+        # One line, such as {"launch":12,"url":"https://…","total":48,…}. qf before 0.12.0 has no url.
+        {
+          echo "launch=$(printf '%s\n' "$RESULT" | sed -n 's/.*"launch":\([0-9][0-9]*\).*/\1/p')"
+          echo "url=$(printf '%s\n' "$RESULT" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Report on the workflow run and the pull request
+      if: inputs.summary == 'true' || inputs.comment == 'true'
+      shell: bash
+      env:
+        QF_PROJECT: ${{ inputs.project }}
+        QF_TOKEN: ${{ inputs.token }}
+        LAUNCH: ${{ steps.upload.outputs.launch }}
+        SUMMARY: ${{ inputs.summary }}
+        COMMENT: ${{ inputs.comment }}
+        COMMENT_NAME: ${{ inputs.comment-name }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: bash "$GITHUB_ACTION_PATH/report.sh"
