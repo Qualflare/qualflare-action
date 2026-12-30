@@ -31,6 +31,37 @@ To stay on one `qf` release, set `version`:
     version: "0.9.4"
 ```
 
+## Results on the pull request
+
+After each upload, the summary page of the workflow run shows a short report: the counts, the first 10 failed tests with their browsers, and a link to the launch in Qualflare.
+
+To get the same report as a comment on the pull request, set `comment` and give the job the right to write it:
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # ... check out the code and run the tests ...
+      - name: Upload results to Qualflare
+        if: ${{ !cancelled() }} # also when a test failed
+        uses: Qualflare/qualflare-action@v1
+        with:
+          token: ${{ secrets.QUALFLARE_TOKEN }}
+          project: myapp
+          results: test-results/*.xml
+          comment: true
+```
+
+- The next run of the same job updates the comment. An older run never replaces a newer result.
+- In a matrix, set `comment-name` to the matrix value, so that each job has its own comment.
+- The report has no error texts, because they can hold private data. The launch has them.
+- A problem with the comment, such as the missing permission, is a warning. It never fails the job.
+- Pull requests from forks and from Dependabot get no comment: GitHub gives those runs no secrets, so nothing is uploaded either.
+
 ## Inputs
 
 | Input | Required | Default | Description |
@@ -38,7 +69,17 @@ To stay on one `qf` release, set `version`:
 | `token` | ✅ | — | Qualflare project access token (`qfp_…`). Store as an encrypted repo/org **secret**. |
 | `project` | ✅ | — | Your Qualflare project identifier (the slug from the dashboard). |
 | `results` | ✅ | — | Path or glob to result files, e.g. `test-results/*.xml`. Framework auto-detected. |
-| `version` | | `latest` | `qualflare-cli` version to install, e.g. `0.9.4`. Must be 0.9.0 or later: the action stops with an error if an older version is pinned. |
+| `version` | | `latest` | `qualflare-cli` version to install, e.g. `0.9.4`. Must be 0.9.0 or later: the action stops with an error if an older version is pinned. The report and the comment need 0.12.0 or later. |
+| `summary` | | `true` | Show the report on the summary page of the workflow run. `false` turns it off. On a public repository, everybody can read that page. |
+| `comment` | | `false` | `true` also writes the report as a comment on the pull request. |
+| `comment-name` | | — | Keeps a separate comment under this name, for example for each job of a matrix. |
+
+## Outputs
+
+| Output | Description |
+|---|---|
+| `launch` | The number of the launch in Qualflare, for example `12`. |
+| `url` | The link that opens the launch in Qualflare. Empty with `qf` before 0.12.0. |
 
 ## Notes
 - **Runners:** Linux and macOS (amd64/arm64) are fully supported; Windows is best-effort.

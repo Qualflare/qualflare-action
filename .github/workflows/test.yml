@@ -26,6 +26,10 @@ jobs:
         shell: bash
         run: bash test/verify-checksum.test.sh
 
+      - name: Report script
+        shell: bash
+        run: bash test/report.test.sh
+
       - name: Start the stand-in API
         shell: bash
         run: |
@@ -39,6 +43,7 @@ jobs:
           exit 1
 
       - name: Latest release
+        id: latest
         uses: ./
         with:
           token: qfp_not_a_real_token
@@ -65,6 +70,17 @@ jobs:
               exit 1
             fi
           done
+
+      - name: The launch number, its link and the report are there
+        shell: bash
+        env:
+          LAUNCH: ${{ steps.latest.outputs.launch }}
+          URL: ${{ steps.latest.outputs.url }}
+        run: |
+          test "$LAUNCH" = "1"
+          test "$URL" = "https://app.example.com/project/myapp/launches?p=launch&p.seq=1"
+          # The report step read the launch back.
+          grep -q '/api/v1/launch/1 Bearer qfp_not_a_real_token' requests.log
 
       - name: Older release is refused
         id: old
