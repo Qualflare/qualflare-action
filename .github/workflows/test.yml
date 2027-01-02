@@ -26,6 +26,10 @@ jobs:
         shell: bash
         run: bash test/verify-checksum.test.sh
 
+      - name: Signature script
+        shell: bash
+        run: bash test/verify-signature.test.sh
+
       - name: Report script
         shell: bash
         run: bash test/report.test.sh

@@ -87,7 +87,7 @@ jobs:
 - Get a token at **Project Settings → Access Tokens** in the [Qualflare dashboard](https://app.qualflare.com), and store it as a GitHub secret named `QUALFLARE_TOKEN`.
 - The token reaches `qf` through the `QF_TOKEN` environment variable, never as a command-line argument, and is not saved on the runner.
 - A self-hosted runner that keeps its home directory between jobs may still hold a token saved by an earlier run with `qf` older than 0.9.0. Run `qf logout <project>` on that runner once to remove it.
-- The downloaded `qf` archive is checked against the SHA-256 in the release's `checksums.txt` before it is used. If they differ, the step fails and nothing is installed.
+- The downloaded `qf` archive is checked against the SHA-256 in the release's `checksums.txt` before it is used. If they differ, the step fails and nothing is installed. That file must carry the signature of our release workflow for the same version, so a file that someone swapped on the release is refused too. This second check needs `openssl`, which GitHub's runners have. Without it there is a warning.
 - `qf` also reads its other `QF_` variables (`QF_ENVIRONMENT`, `QF_MILESTONE`, `QF_BRANCH`, `QF_COMMIT`, …) from the job's `env:`.
 - Wraps the [`qualflare-cli`](https://github.com/Qualflare/qualflare-cli) (`qf`). Full guide: [GitHub Actions in the Qualflare docs](https://docs.qualflare.com/docs/cli/ci-cd/github-actions).
 
