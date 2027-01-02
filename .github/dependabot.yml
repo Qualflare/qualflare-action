@@ -1,0 +1,15 @@
+# One pull request a month for the libraries and one for the workflow steps, and only for versions
+# that have been out for a week. Security fixes don't wait for this: they come as soon as they exist.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
+    groups:
+      actions:
+        patterns: ["*"]

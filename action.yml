@@ -83,7 +83,10 @@ runs:
 
         TMP="$(mktemp -d)"
         curl -fsSL "${BASE_URL}/${ASSET}" -o "$TMP/$ASSET"
-        curl -fsSL "${BASE_URL}/checksums.txt" -o "$TMP/checksums.txt"
+        for FILE in checksums.txt checksums.txt.sig checksums.txt.pem; do
+          curl -fsSL "${BASE_URL}/$FILE" -o "$TMP/$FILE"
+        done
+        bash "$GITHUB_ACTION_PATH/verify-signature.sh" "$TMP/checksums.txt" "$VER"
         bash "$GITHUB_ACTION_PATH/verify-checksum.sh" "$TMP/$ASSET" "$TMP/checksums.txt"
         cd "$TMP"
         # Windows runners have no unzip, and Git Bash's own tar cannot read a zip. The tar that
